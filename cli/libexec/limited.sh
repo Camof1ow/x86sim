@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # x86Sim: run a command (the simulator stack) in a systemd user scope with a disk read/write cap and low IO/CPU
 # weight (and optionally a memory cap: X86SIM_MEM_MAX, e.g. 6G; unset = none). A cold boot re-reads the runtime from disk whenever the page cache was evicted (~185 MB/s uncapped), which
 # stalls the rest of the desktop; every process the stack spawns (apps, mtlvk, darlingserver) stays in the scope.

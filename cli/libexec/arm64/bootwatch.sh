@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # x86Sim (2026-11-13): boot watchdog. A rare boot hangs for good: the screen stays black and every process sits idle in
 # its run loop (mach_msg receive), nothing crashed (tvOS ~1 boot in 30, visionOS 2 in ~75; cause not found yet: a lost
 # Mach message or wakeup is the suspect). Started in the background by boot-a64.sh: if the phone has not reached its

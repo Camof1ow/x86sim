@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # repos.sh: work across x86Sim's submodules (every one is a fork in the x86sim GitHub org).
 #   repos status                     dirty / unpushed submodules, with their branch
 #   repos commit -m MSG [--dry-run]  commit tracked changes in every dirty submodule (deepest first) with MSG, push

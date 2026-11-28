@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # x86sim: command-line tools for x86Sim's phones (the iOS 27 arm64 simulator runtime on Darling + the arm64 JIT).
 # Phones are started by the launcher (tools/launcher) or cli/libexec/arm64/boot-a64.sh.
 # Configuration: x86sim.env in the repo root (see x86sim.env.example); environment variables override it.

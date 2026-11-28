@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # x86Sim: iOS 27 ships Metal.framework's executable only in the dyld shared cache.
 # On-disk tree has Info.plist, metallibs, and XPCServices/MTLCompilerService.xpc, but no Metal binary.
 # Without the on-disk executable, CFBundle / xpc_bundle cannot resolve the framework path for the

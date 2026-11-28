@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Runs inside cli/libexec/limited.sh (see boot-a64.sh). First darling touch creates darlingserver in
 # this scope; join_prefix_cgroup moves any escapees so MemoryMax counts real guest RSS.
 # Env: DPREFIX, X86SIM_DARLING, A64_TZNAME, A64_TIMEOUT, A64_CMDFILE, A64_PREFETCH_HOT

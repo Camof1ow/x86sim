@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # x86Sim: `x86sim install|uninstall`, as `xcrun simctl install|uninstall` on a Mac (`x86sim launch`: simctl.py).
 #   install <path.app|.ipa|.xcarchive>
 #                                  copy the bundle into the device and have installd install it (through
