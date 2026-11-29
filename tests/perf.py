@@ -212,17 +212,13 @@ def hitch_report(f, gestures, limit=25):
     return "    >%d ms intervals: %s" % (limit, "; ".join(out) if out else "none")
 
 
-def motion_hitches(f, gestures, limit=25, settle_ms=600):
-    """Slow intervals while the content is in motion: from the first frame after touch-down + 50 ms to touch-up +
+def motion_intervals(f, gestures, settle_ms=600):
+    """Frame intervals (ms) while the content is in motion: from the first frame after touch-down + 50 ms to touch-up +
     settle_ms. Outside that window CA/UIKit lower the rate on purpose (FINDINGS 3.20: the end of a fling, scroll
     indicator fades and Liquid Glass luma updates run at ~15-30 Hz; a touch-down interrupts the settle)."""
     t = sorted(f.t.values())
-    n = slow = 0
-    for a, b in zip(t, t[1:]):
-        if any(down + 50e6 <= a and b <= (up or b) + settle_ms * 1e6 for down, up in gestures):
-            n += 1
-            slow += (b - a) / 1e6 > limit
-    return n, slow
+    return [(b - a) / 1e6 for a, b in zip(t, t[1:])
+            if any(down + 50e6 <= a and b <= (up or b) + settle_ms * 1e6 for down, up in gestures)]
 
 
 def idle(secs=10):
@@ -271,8 +267,9 @@ def scroll(secs=8):
     print("scroll %.0f s, %d gestures:" % (secs, k))
     print(frame_stats(f.t.values(), "frames"))
     print(hitch_report(f, gestures))
-    n, slow = motion_hitches(f, gestures)
-    print("    in motion (touch-down+50 ms .. touch-up+600 ms): %d intervals, >25 ms: %d" % (n, slow))
+    m = motion_intervals(f, gestures)
+    print("    in motion (touch-down+50 ms .. touch-up+600 ms): %d intervals, >25 ms: %d, p99 %.1f ms (1%% low %.1f fps)" % (
+        len(m), sum(1 for x in m if x > 25), pct(m, .99), 1000 / pct(m, .99) if m else 0))
     if lat:
         print("    input->frame latency ms (first move -> first new frame published): p50 %.1f max %.1f (%s)" % (
             pct(lat, .5), max(lat), " ".join("%.0f" % x for x in lat)))
