@@ -108,6 +108,30 @@ DYLD_INTERPOSE(shim_IODeregisterForSystemPower, IODeregisterForSystemPower)
 static IOReturn shim_IOAllowPowerChange(io_connect_t kernelPort, intptr_t id) { return kIOReturnSuccess; }
 DYLD_INTERPOSE(shim_IOAllowPowerChange, IOAllowPowerChange)
 
+// x86sim-arm64: Swift's protocol conformance lookup uses the dyld shared cache's prebuilt conformance tables only while
+// dyld_shared_cache_some_image_overridden() answers false; otherwise it scans the conformance section of every cached
+// image it is told about (about a third of an app's cold launch, in swift_conformsToProtocolMaybeInstantiateSuperclasses).
+// Here the overriding images are Darling's libsystem_kernel, libsystem_platform and libsystem_pthread: C libraries without
+// Swift or objc metadata, so the tables stay right. Interposing does not reach libswiftCore inside the cache, so the
+// function's entry becomes "mov w0, #0; ret". X86SIM_CACHE_OVERRIDDEN=1 keeps the real answer.
+__attribute__((constructor)) static void shim_overridden_init(void)
+{
+	const char* e = getenv("X86SIM_CACHE_OVERRIDDEN");
+	if (e && *e == '1')
+		return;
+	uint32_t* insn = (uint32_t*)dlsym(RTLD_DEFAULT, "dyld_shared_cache_some_image_overridden");
+	if (!insn)
+		return;
+	uintptr_t page = (uintptr_t)insn & ~(uintptr_t)4095;
+	size_t len = ((uintptr_t)(insn + 2) - page + 4095) & ~(uintptr_t)4095;
+	// writable and still executable: other threads may be running code on the same page
+	if (mprotect((void*)page, len, PROT_READ | PROT_WRITE | PROT_EXEC) != 0) { fprintf(stderr, "simshim: mprotect %d\n", errno); return; }
+	insn[0] = 0x52800000u;   // mov w0, #0
+	insn[1] = 0xd65f03c0u;   // ret
+	mprotect((void*)page, len, PROT_READ | PROT_EXEC);
+	sys_icache_invalidate(insn, 8);
+}
+
 // libsystem_sim_kernel's csops_audittoken serves entitlement blobs itself but fails a short
 // buffer with ENOENT instead of ERANGE (Darling's csops syscall gets it right), so libxpc gives up on
 // any client whose entitlements exceed its first 0x408-byte guess (lsd: containermanagerd
