@@ -448,13 +448,21 @@ _Static_assert(__builtin_offsetof(struct ring_hdr, st_submits) == 192, "ring lay
 static uint64_t file_last_ns;
 static dispatch_source_t file_timer;
 
-// x86Sim: a Linux system call (Darling processes are Linux processes): under libarm64jit, "svc #0xfffe" is one, with
-// x8 = the x86_64 syscall number
+// x86Sim: a Linux system call (Darling processes are Linux processes). The number is the host's: under libarm64jit,
+// "svc #0xfffe" is its pass-through with x8 = the x86_64 number; on an arm64 host the kernel takes it as any svc, with
+// the arm64 number (linux_nr).
 static long linux_syscall3(long n, long a, long b, long c) {
 	register long x0 __asm__("x0") = a, x1 __asm__("x1") = b, x2 __asm__("x2") = c;
 	register long x8 __asm__("x8") = n;
 	__asm__ volatile("svc #0xfffe" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x8) : "memory");
 	return x0;
+}
+// x86sim-arm64: 172 is getpid on arm64 (a pid) and iopl on x86_64 (iopl(0) changes nothing and answers 0)
+static long linux_nr(long x86_64, long arm64) {
+	static int host_arm64 = -1;
+	if (host_arm64 < 0)
+		host_arm64 = linux_syscall3(172, 0, 0, 0) > 0;
+	return host_arm64 ? arm64 : x86_64;
 }
 
 // x86Sim: readers on Linux (simview, fbring.wait, the launcher's viewer) sleep in FUTEX_WAIT on the low 32 bits of the
@@ -476,7 +484,7 @@ static uint64_t wall_ns(void) { struct timespec ts; clock_gettime(CLOCK_REALTIME
 // zeroed pages): idle cost one frame per display. SIMFB_RING_IDLE_MS (default 1500; 0 = never trim).
 #define RING_IDLE_MS_DEFAULT 1500
 static long ring_madvise_remove(void* addr, size_t len) {
-	return linux_syscall3(28 /* madvise */, (long)addr, (long)len, 9 /* MADV_REMOVE */);
+	return linux_syscall3(linux_nr(28, 233) /* madvise */, (long)addr, (long)len, 9 /* MADV_REMOVE */);
 }
 static uint64_t ring_idle_ns;
 static dispatch_source_t ring_trim_timer;

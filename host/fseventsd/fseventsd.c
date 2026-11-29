@@ -103,8 +103,9 @@ static int debug;
 #define LOG(...) do { fprintf(logf_, "fseventsd: " __VA_ARGS__); fputc('\n', logf_); fflush(logf_); } while (0)
 #define DBG(...) do { if (debug) LOG(__VA_ARGS__); } while (0)
 
-// x86Sim: a Linux system call (Darling processes are Linux processes): under libarm64jit, "svc #0xfffe" is one, with
-// x8 = the x86_64 system call number (as in host/openurl)
+// x86Sim: a Linux system call (Darling processes are Linux processes). The number is the host's: under libarm64jit,
+// "svc #0xfffe" is its pass-through with x8 = the x86_64 number; on an arm64 host the kernel takes it as any svc, with
+// the arm64 number (linux_nr, as in host/openurl)
 static long linux_syscall3(long n, long a, long b, long c)
 {
 	register long x0 __asm__("x0") = a, x1 __asm__("x1") = b, x2 __asm__("x2") = c;
@@ -112,11 +113,20 @@ static long linux_syscall3(long n, long a, long b, long c)
 	__asm__ volatile("svc #0xfffe" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x8) : "memory");
 	return x0;
 }
-#define L_READ 0
-#define L_IOCTL 16
-#define L_INOTIFY_ADD_WATCH 254
-#define L_INOTIFY_RM_WATCH 255
-#define L_INOTIFY_INIT1 294
+// x86sim-arm64: 172 is getpid on arm64 (a pid) and iopl on x86_64 (iopl(0) changes nothing and answers 0). With the
+// x86_64 numbers on arm64, inotify_init1 (294) was kexec_file_load: fseventsd exited at start and served nothing.
+static long linux_nr(long x86_64, long arm64)
+{
+	static int host_arm64 = -1;
+	if (host_arm64 < 0)
+		host_arm64 = linux_syscall3(172, 0, 0, 0) > 0;
+	return host_arm64 ? arm64 : x86_64;
+}
+#define L_READ linux_nr(0, 63)
+#define L_IOCTL linux_nr(16, 29)
+#define L_INOTIFY_ADD_WATCH linux_nr(254, 27)
+#define L_INOTIFY_RM_WATCH linux_nr(255, 28)
+#define L_INOTIFY_INIT1 linux_nr(294, 26)
 #define L_FIONREAD 0x541b
 #define IN_MODIFY 0x2
 #define IN_ATTRIB 0x4
