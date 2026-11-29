@@ -457,11 +457,14 @@ static long linux_syscall3(long n, long a, long b, long c) {
 	return x0;
 }
 
-// x86Sim: readers on Linux (simview, fbring.wait) sleep in FUTEX_WAIT on the low 32 bits of the header's
-// seq instead of polling; every publish wakes them. This is Linux's futex(2) (shared, not FUTEX_PRIVATE: the page
-// is a /dev/shm file mapped by other processes).
+// x86Sim: readers on Linux (simview, fbring.wait, the launcher's viewer) sleep in FUTEX_WAIT on the low 32 bits of the
+// header's seq instead of polling; every publish wakes them. Darling's __ulock_wake makes the shared (not FUTEX_PRIVATE:
+// the page is a /dev/shm file mapped by other processes) futex wake with the host's own syscall number. A raw
+// "svc #0xfffe" with the x86_64 number 202 is a Linux system call only under libarm64jit: on an arm64 host it ran
+// accept(2) (EBADF), readers woke only at their 1 s timeout and the screen showed about one frame a second.
+extern int __ulock_wake(uint32_t operation, void* addr, uint64_t wake_value);
 static void ring_wake(void* addr) {
-	linux_syscall3(202 /* futex */, (long)addr, 1 /* FUTEX_WAKE */, 0x7fffffffL);
+	__ulock_wake(3 /* UL_COMPARE_AND_WAIT_SHARED */ | 0x100 /* ULF_WAKE_ALL */ | 0x1000000 /* ULF_NO_ERRNO */, addr, 0);
 }
 static uint64_t now_ns(void) { static mach_timebase_info_data_t tb; if (!tb.denom) mach_timebase_info(&tb); return mach_absolute_time() * tb.numer / tb.denom; }
 static uint64_t wall_ns(void) { struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts); return (uint64_t)ts.tv_sec * 1000000000ull + ts.tv_nsec; }
@@ -786,10 +789,13 @@ EXPORT bool SFBSwapchainSwapSubmit(SFBSwapchainRef sc, CFErrorRef* e) {
 	dispatch_queue_t q = sc->cb_queue ?: dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0);
 	sc->cb = NULL;
 	if (cb) {
-		uint64_t now = mach_absolute_time();
+		static mach_timebase_info_data_t tb;
+		if (!tb.denom) mach_timebase_info(&tb);
+		// one 60 Hz frame in mach time (16.7 ms is 400000 ticks with arm64's 125/3 timebase)
+		uint64_t now = mach_absolute_time(), frame = 16666666ull * tb.denom / tb.numer;
 		CFRetain(sc);
 		dispatch_async(q, ^{
-			cb(NULL, sc, now, now + 16666666, ctx);
+			cb(NULL, sc, now, now + frame, ctx);
 			Block_release(cb);
 			CFRelease(sc);
 		});
