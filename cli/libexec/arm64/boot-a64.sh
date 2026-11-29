@@ -295,6 +295,9 @@ MIN="com.apple.cfprefsd.xpc.daemon com.apple.cfprefsd.xpc.daemon.system com.appl
 # homed (iOS, tvOS, visionOS, on demand, sdkcov P5; the watch runtime has it only for Nano alt accounts): HomeKit's
 # daemon. Without it HMHomeManager never reported its homes (no homeManagerDidUpdateHomes in 20 s); with it the answers
 # are Apple's simulator's: 0 homes, addHome refused with HMError 2040 (tests/apps/sdkcov P5_Home.swift).
+# rapportd (x86sim-arm64, on demand): Rapport's daemon, which serves com.apple.CompanionLink. Without it homed looked
+# that name up about once a second for as long as it ran (2192 failed lookups in 49 min) and spun a whole core on some
+# boots (RPCompanionLinkClient reactivating).
 # linkd (all four platforms, on demand, sdkcov P7): App Intents' daemon. Without it IntentDonationManager.donate
 # failed (NSCocoaErrorDomain 4099, no com.apple.linkd.transcript), where Apple's simulator takes the donation and
 # deletes it by identifier.
@@ -344,7 +347,7 @@ UI="com.apple.installcoordinationd com.apple.mobiletimerd com.apple.backboardd c
 	com.apple.devicecheckd com.apple.AuthenticationServicesCore.AuthenticationServicesAgent
 	com.apple.contactsd com.apple.calaccessd com.apple.remindd com.apple.managedconfiguration.profiled com.apple.mediaremoted
 	com.apple.gamed com.apple.gamesaved
-	com.apple.homed
+	com.apple.homed com.apple.rapportd
 	com.apple.linkd com.apple.mediaanalysisd com.apple.mediaanalysisd.service com.apple.translationd
 	com.apple.telephonyutilities.callservicesd com.apple.UsageTrackingAgent com.apple.ScreenTimeAgent com.apple.dmd
 	com.apple.videosubscriptionsd com.apple.managedappdistributiond com.apple.shazamd com.apple.backgroundassets.user"
